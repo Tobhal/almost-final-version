@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snake: Road to the Final Version</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Colours are set per stage by core.js (setLook). These are the fallbacks. */
+  body { --bg:#0b0d12; --panel:#12151d; --line:#1d222e; --text:#d7dce6; --dim:#7b8496;
+         --green:#4ade80; --red:#f87171; --amber:#fbbf24; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); min-height:100vh;
+         font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace;
+         display:flex; align-items:center; justify-content:center; padding:16px; }
+  #app { display:flex; gap:20px; flex-wrap:wrap; justify-content:center; align-items:flex-start; }
+  #stage { position:relative; box-sizing:content-box; width:640px; height:480px; border:1px solid var(--line); }
+  canvas { display:block; background:var(--bg); }
+  #side { width:270px; }
+  .label { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:2px; margin:14px 0 6px; }
+  .label:first-child { margin-top:0; }
+  #gname { font-size:34px; font-weight:bold; color:var(--green); line-height:1; }
+  #pipe { display:flex; gap:3px; margin-top:10px; font-size:10px; white-space:nowrap; }
+  #pipe span { border:1px solid var(--line); color:var(--dim); padding:3px 4px; }
+  #pipe .done { color:var(--green); }
+  #pipe .now { color:var(--bg); background:var(--green); border-color:var(--green); font-weight:bold; }
+  #mut { color:var(--amber); font-size:12px; margin-top:8px; min-height:16px; }
+  #progress { height:8px; background:var(--line); }
+  #bar { height:100%; width:0; background:var(--green); transition:width .12s; }
+  #lives { font-size:20px; letter-spacing:3px; color:var(--red); min-height:26px; }
+  #lives .sh { color:var(--amber); }
+  #score { font-size:22px; }
+  #perks { list-style:none; margin:0; padding:0; font-size:11px; display:flex; flex-wrap:wrap; gap:4px; }
+  #perks li { padding:2px 6px; border:1px solid var(--line); }
+  #perks .none { color:var(--dim); border:none; padding-left:0; }
+  #perks .legacy { color:var(--dim); text-decoration:line-through; border-style:dashed; }
+  #feed { list-style:none; margin:0; padding:0; font-size:12px; line-height:1.4; min-height:54px; color:var(--dim); }
+  #feed li { padding:2px 0; } #feed li:first-child { color:var(--text); }
+  #controls { color:var(--dim); font-size:12px; line-height:1.5; }
+  #overlay { position:absolute; inset:0; background:rgba(8,10,14,.88); display:none; flex-direction:column;
+             align-items:center; justify-content:center; text-align:center; padding:24px; gap:12px; }
+  #overlay h1 { margin:0; font-size:40px; line-height:1.1; }
+  #overlay h2 { margin:0; font-size:15px; font-weight:normal; color:var(--dim); text-transform:uppercase; letter-spacing:3px; }
+  #overlay h2.bad { color:var(--red); } #overlay h2.good { color:var(--green); }
+  #overlay p { margin:0; color:var(--dim); font-size:14px; line-height:1.5; max-width:460px; }
+  #overlay .hint { color:var(--text); font-size:14px; border:1px solid var(--line); padding:6px 12px; margin-top:6px; }
+  #overlay p.ctl { color:var(--amber); font-size:16px; }
+  #cards { display:flex; flex-direction:column; gap:8px; width:100%; max-width:500px; }
+  .card { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); text-align:left;
+          padding:9px 14px; cursor:pointer; display:block; }
+  .card:hover, .card:focus { border-color:var(--green); outline:none; }
+  .card .top { display:flex; justify-content:space-between; gap:10px; font-size:16px; font-weight:bold; }
+  .card .tag { font-size:11px; font-weight:normal; text-transform:uppercase; letter-spacing:1px; }
+  .card .desc { color:var(--dim); font-size:13px; margin-top:3px; }
+  .card .key { color:var(--dim); margin-right:8px; }
+  .card.gamecard { border-style:dashed; }
+  .card.sel, .shopbtn.sel, .opt.sel { border-color:var(--amber); box-shadow:inset 5px 0 0 var(--amber); color:var(--text); }
+  .opts { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .opt { font:inherit; font-size:14px; color:var(--text); background:none; border:1px solid var(--line); padding:7px 14px; cursor:pointer; margin-top:6px; }
+  .opt:hover { border-color:var(--amber); }
+  #overlay p.keys { font-size:12px; color:var(--dim); }
+  #controls2 { color:var(--dim); font-size:11px; line-height:1.5; margin-top:4px; opacity:.8; }
+  #shop { display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; font-size:13px; }
+  #shop .budget { color:var(--dim); margin-right:4px; }
+  .shopbtn { font:inherit; font-size:13px; color:var(--text); background:none; border:1px solid var(--line); padding:5px 10px; cursor:pointer; }
+  .shopbtn:hover:not(:disabled) { border-color:var(--amber); color:var(--amber); }
+  .shopbtn:disabled { color:var(--dim); cursor:default; opacity:.55; }
+  #overlay p.mutnote { color:var(--amber); font-size:14px; }
+  #overlay .notes { list-style:none; margin:0; padding:0; text-align:left; font-size:14px; line-height:1.7; color:var(--text); }
+  #overlay .notes li::before { content:"- "; color:var(--dim); }
+  .good { color:var(--green); } .bad { color:var(--red); } .mixed { color:var(--amber); }
+  .glitch { animation: glitch .35s steps(2) 3; }
+  @keyframes glitch { 0%{transform:translate(0)} 25%{transform:translate(-5px,2px) skewX(8deg)}
+                      50%{transform:translate(4px,-2px)} 75%{transform:translate(-2px,1px) skewX(-6deg)} 100%{transform:translate(0)} }
+
+  /* ---- Alpha: an unstyled page somebody made in an evening and sent to their friends ---- */
+  body[data-stage="alpha"] { font-family: "Times New Roman", Times, serif; }
+  body[data-stage="alpha"] #stage { border:2px dashed var(--dim); }
+  body[data-stage="alpha"] .label { text-transform:none; letter-spacing:0; font-size:15px; text-decoration:underline; color:var(--text); }
+  body[data-stage="alpha"] #gname { font-size:28px; font-weight:normal; color:var(--text); }
+  body[data-stage="alpha"] #pipe { font-size:13px; gap:0; }
+  body[data-stage="alpha"] #pipe span { border:none; padding:0 6px 0 0; }
+  body[data-stage="alpha"] #pipe .now { background:none; color:var(--text); text-decoration:underline; }
+  body[data-stage="alpha"] #progress { background:none; border:1px solid var(--dim); height:12px; }
+  body[data-stage="alpha"] #lives { font-size:16px; letter-spacing:0; color:var(--text); }
+  body[data-stage="alpha"] #perks { display:block; font-size:14px; }
+  body[data-stage="alpha"] #perks li { border:none; padding:0; display:list-item; list-style:disc inside; color:var(--text); }
+  body[data-stage="alpha"] #overlay h1 { font-weight:normal; font-size:36px; }
+  body[data-stage="alpha"] #overlay h2 { text-transform:none; letter-spacing:0; font-size:17px; }
+  body[data-stage="alpha"] #overlay .hint { border:2px outset #fff; background:#d4d0c8; color:#000; }
+  body[data-stage="alpha"] .card { background:#d4d0c8; color:#000; border:2px outset #fff; }
+  body[data-stage="alpha"] .card .desc, body[data-stage="alpha"] .card .key, body[data-stage="alpha"] .card .tag { color:#333; }
+  body[data-stage="alpha"] .card .top { font-weight:normal; }
+  body[data-stage="alpha"] .shopbtn { background:#d4d0c8; color:#000; border:2px outset #fff; }
+  body[data-stage="alpha"] .shopbtn:disabled { color:#777; }
+  body[data-stage="alpha"] .opt { background:#d4d0c8; color:#000; border:2px outset #fff; }
+  body[data-stage="alpha"] .card.sel, body[data-stage="alpha"] .shopbtn.sel, body[data-stage="alpha"] .opt.sel { outline:3px dotted var(--amber); outline-offset:2px; box-shadow:none; color:#000; }
+  body[data-stage="alpha"] #mut { color:var(--text); font-style:italic; }
+
+  /* ---- Beta: someone found the monospace font and the colour picker ---- */
+  body[data-stage="beta"] { font-family: "Courier New", Courier, monospace; }
+  body[data-stage="beta"] #stage { border:2px solid var(--text); }
+  body[data-stage="beta"] .label { letter-spacing:0; }
+  body[data-stage="beta"] #pipe span { border-color:var(--dim); }
+  body[data-stage="beta"] .card { background:#000; border:2px solid var(--text); }
+  body[data-stage="beta"] #overlay h2 { letter-spacing:1px; }
+
+  /* ---- Test: the designed look (the defaults above) ---- */
+
+  /* ---- Pre-release: the marketing department has been through it ---- */
+  body[data-stage="pre"] #stage { border-color:var(--green); border-radius:6px; overflow:hidden;
+        box-shadow:0 0 0 1px rgba(74,222,128,.25), 0 0 48px rgba(74,222,128,.22); }
+  body[data-stage="pre"] #gname { text-shadow:0 0 16px rgba(74,222,128,.7); letter-spacing:1px; }
+  body[data-stage="pre"] #pipe span { border-radius:3px; }
+  body[data-stage="pre"] #pipe .now { box-shadow:0 0 10px rgba(74,222,128,.7); }
+  body[data-stage="pre"] #progress { border-radius:4px; overflow:hidden; }
+  body[data-stage="pre"] #bar { background:linear-gradient(90deg, var(--green), #bbf7d0); box-shadow:0 0 10px var(--green); }
+  body[data-stage="pre"] #lives { text-shadow:0 0 10px rgba(251,113,133,.7); }
+  body[data-stage="pre"] #score { text-shadow:0 0 10px rgba(230,234,242,.4); }
+  body[data-stage="pre"] #perks li { border-radius:10px; background:var(--panel); }
+  body[data-stage="pre"] #overlay h1 { text-shadow:0 0 22px currentColor; letter-spacing:2px; }
+  body[data-stage="pre"] .card { border-radius:8px; transition:transform .1s, border-color .1s; }
+  body[data-stage="pre"] .card:hover { transform:translateX(5px); }
+  body[data-stage="pre"] #overlay .hint { border-radius:6px; }
+  body[data-stage="pre"] .shopbtn, body[data-stage="pre"] .opt { border-radius:6px; }
+</style>
+</head>
+<body data-stage="alpha">
+<div id="app">
+  <div id="stage">
+    <canvas id="c" width="640" height="480"></canvas>
+    <div id="overlay"></div>
+  </div>
+  <div id="side">
+    <div class="label">Now building</div>
+    <div id="gname">SNAKE</div>
+    <div id="pipe"></div>
+    <div id="mut"></div>
+    <div class="label">Stage goal</div>
+    <div id="progress"><div id="bar"></div></div>
+    <div class="label">Lives</div>
+    <div id="lives"></div>
+    <div class="label">Score</div>
+    <div id="score">0</div>
+    <div class="label">Installed upgrades</div>
+    <ul id="perks"></ul>
+    <div class="label" id="fblabel">Feedback</div>
+    <ul id="feed"></ul>
+    <div class="label">Controls</div>
+    <div id="controls"></div>
+    <div id="controls2">Move: arrows, WASD or HJKL. Space: action. M: mute.</div>
+  </div>
+</div>
+
+<!-- Engine first, then upgrades, then one file per game. To add a game: drop a file in games/ and add a tag here. -->
+<script src="core.js"></script>
+<script src="perks.js"></script>
+<script src="debuffs.js"></script>
+<script src="mutators.js"></script>
+<script src="games/snake.js"></script>
+<script src="games/breakout.js"></script>
+<script src="games/invaders.js"></script>
+<script src="games/frogger.js"></script>
+<script src="games/stack.js"></script>
+<script src="games/triage.js"></script>
+<script src="games/artillery.js"></script>
+<script src="games/beat.js"></script>
+<script>FV.boot();</script>
+</body>
+</html>
